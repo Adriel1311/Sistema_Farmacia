@@ -3,61 +3,58 @@ package com.medicalstore.pos.service;
 import com.medicalstore.pos.entity.Lote;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class DispensacionServiceTest {
-
-    @Mock
-    private ConfiguracionService configuracionService;
 
     private DispensacionService dispensacionService;
 
     @BeforeEach
     void setUp() {
         dispensacionService = new DispensacionService(
-                null, null, null, null, null, null, configuracionService, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
-    void loteUnicoProximoAVencerNoRequiereAutorizacion() {
+    void loteQueVenceEn21DiasNoEstaDentroDelPlazoDeDispensacion() {
         LocalDate hoy = LocalDate.now();
-        Lote lote = loteQueVenceEn(hoy, 20);
+        Lote lote = loteQueVenceEn(hoy, 21);
 
-        assertThat(dispensacionService.requiereAutorizacionFefo(List.of(lote), lote, hoy)).isFalse();
+        assertThat(dispensacionService.estaDentroDelPlazoDeDispensacion(lote, hoy)).isFalse();
     }
 
     @Test
-    void loteProximoAVencerConVariosLotesRequiereAutorizacion() {
+    void loteQueVenceEn22DiasEstaDentroDelPlazoDeDispensacion() {
         LocalDate hoy = LocalDate.now();
-        Lote lote = loteQueVenceEn(hoy, 60);
-        when(configuracionService.getDiasProximo()).thenReturn(60);
+        Lote lote = loteQueVenceEn(hoy, 22);
 
-        assertThat(dispensacionService.requiereAutorizacionFefo(
-                List.of(lote, loteQueVenceEn(hoy, 90)), lote, hoy)).isTrue();
+        assertThat(dispensacionService.estaDentroDelPlazoDeDispensacion(lote, hoy)).isTrue();
     }
 
     @Test
-    void loteFueraDelUmbralNoRequiereAutorizacion() {
+    void loteVencidoNoEstaDisponibleParaDispensar() {
         LocalDate hoy = LocalDate.now();
-        Lote lote = loteQueVenceEn(hoy, 61);
-        when(configuracionService.getDiasProximo()).thenReturn(60);
+        Lote lote = loteQueVenceEn(hoy, -1);
 
-        assertThat(dispensacionService.requiereAutorizacionFefo(
-                List.of(lote, loteQueVenceEn(hoy, 90)), lote, hoy)).isFalse();
+        assertThat(dispensacionService.esLoteDisponibleParaDispensar(lote, hoy)).isFalse();
+    }
+
+    @Test
+    void loteSinStockNoEstaDisponibleParaDispensar() {
+        LocalDate hoy = LocalDate.now();
+        Lote lote = loteQueVenceEn(hoy, 30);
+        lote.setCantidadActual(0);
+
+        assertThat(dispensacionService.esLoteDisponibleParaDispensar(lote, hoy)).isFalse();
     }
 
     private Lote loteQueVenceEn(LocalDate hoy, long dias) {
         return Lote.builder()
                 .fechaVencimiento(hoy.plusDays(dias))
+                .cantidadActual(1)
                 .build();
     }
 }

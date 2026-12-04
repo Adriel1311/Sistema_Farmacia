@@ -31,9 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -41,15 +39,14 @@ import java.util.stream.Collectors;
  *
  * Reglas aplicadas:
  * - RN05.0: sin receta no hay atencion y una receta origina una sola dispensacion.
- * - RN02: FEFO. El sistema elige los lotes vigentes por vencimiento y distribuye el stock.
- * - RF-04: con varios lotes, dispensar uno proximo a vencer requiere autorizacion auditada del Jefe.
- * - RN03: los lotes vencidos se bloquean aunque siga habiendo existencias fisicas.
+ * - RN02: FEFO. El sistema elige los lotes disponibles por vencimiento y distribuye el stock.
+ * - RN03: los lotes vencidos o dentro de los 21 dias previos al vencimiento se bloquean.
  * - RN09: transaccion ACID con bloqueo pesimista para que el stock nunca quede negativo.
  */
 @Service
 public class DispensacionService {
-    
-    private static final String ROL_JEFE_FARMACIA = "JEFE_FARMACIA";
+
+    static final int DIAS_MINIMOS_ANTES_DE_VENCER = 21;
     
     private final DispensacionRepository dispensacionRepository;
     private final RecetaRepository recetaRepository;
@@ -110,7 +107,6 @@ public class DispensacionService {
                 .build();
         
         LocalDate hoy = LocalDate.now();
-        Map<String, String> excepcionesFefo = new LinkedHashMap<>();
         
         for (DispensacionItemRequest item : request.getItems()) {
             Medicamento medicamento = medicamentoRepository.findByIdWithProveedor(item.getMedicamentoId())
@@ -124,11 +120,10 @@ public class DispensacionService {
                 throw new RuntimeException("La cantidad de " + medicamento.getNombre() + " debe ser mayor a cero");
             }
             
-            String motivo = item.getLoteId() != null
-                    ? dispensarLoteSeleccionado(dispensacion, medicamento, item, user, hoy)
-                    : dispensarPorFefo(dispensacion, medicamento, item, user, hoy);
-            if (motivo != null) {
-                excepcionesFefo.put(medicamento.getNombre(), motivo);
+            if (item.getLoteId() != null) {
+                dispensarLoteSeleccionado(dispensacion, medicamento, item, user, hoy);
+            } else {
+                dispensarPorFefo(dispensacion, medicamento, item, user, hoy);
             }
         }
         
@@ -138,13 +133,6 @@ public class DispensacionService {
                 dispensacion.getId().toString(),
                 "Dispensacion de la receta " + receta.getNumeroReceta() + " (" + receta.getTipoReceta() + ")",
                 null, dispensacion.toString(), httpRequest);
-        
-        // RF-04: toda excepcion FEFO queda auditada de forma independiente
-        for (Map.Entry<String, String> excepcion : excepcionesFefo.entrySet()) {
-            auditoriaService.log(Auditoria.Accion.EXCEPCION_FEFO, user, "Dispensacion", 
-                    dispensacion.getId().toString(),
-                    "Excepcion FEFO autorizada para " + excepcion.getKey(), null, excepcion.getValue(), httpRequest);
-        }
         
         // RN05.2: evaluar alertas tras cada venta
         alertScheduler.evaluarAlertasPostOperacion();
@@ -157,25 +145,22 @@ public class DispensacionService {
     }
     
     /**
-     * RN02: recorre los lotes vigentes en orden FEFO hasta cubrir la cantidad solicitada.
-     * Si un lote esta vencido se omite y se genera la alerta de vencido bloqueado (RN03).
+     * RN02: recorre los lotes disponibles en orden FEFO hasta cubrir la cantidad solicitada.
+     * Los vencidos y los que estan dentro de los 21 dias previos al vencimiento se excluyen.
      */
-    private String dispensarPorFefo(Dispensacion dispensacion, Medicamento medicamento,
-                                    DispensacionItemRequest item, Usuario user, LocalDate hoy) {
-        List<Lote> lotes = loteRepository.findVigentesFEFOParaLockear(medicamento.getId(), hoy);
+    private void dispensarPorFefo(Dispensacion dispensacion, Medicamento medicamento,
+                                  DispensacionItemRequest item, Usuario user, LocalDate hoy) {
+        List<Lote> lotes = loteRepository.findVigentesFEFOParaLockear(
+                medicamento.getId(), hoy.plusDays(DIAS_MINIMOS_ANTES_DE_VENCER));
         if (lotes.isEmpty()) {
             throw new StockInsufficientException(medicamento.getNombre(), item.getCantidad(), 0);
         }
 
-        Lote loteFefo = lotes.get(0);
-        boolean requiereAutorizacion = requiereAutorizacionFefo(lotes, loteFefo, hoy);
-        String motivo = validarAutorizacionFefo(item, user, requiereAutorizacion);
-        descontarPorFefo(dispensacion, medicamento, item.getCantidad(), user, hoy, lotes, motivo);
-        return motivo;
+        descontarPorFefo(dispensacion, medicamento, item.getCantidad(), user, hoy, lotes);
     }
 
     private void descontarPorFefo(Dispensacion dispensacion, Medicamento medicamento, Integer cantidad,
-                                  Usuario user, LocalDate hoy, List<Lote> lotes, String motivo) {
+                                  Usuario user, LocalDate hoy, List<Lote> lotes) {
         int pendiente = cantidad;
         for (Lote lote : lotes) {
             if (pendiente <= 0) {
@@ -183,7 +168,7 @@ public class DispensacionService {
             }
             
             // RN03: defensa en memoria, el filtro de la consulta ya lo cubre
-            if (lote.isVencido() || lote.getEstado() == Lote.Estado.BAJA) {
+            if (!esLoteDisponibleParaDispensar(lote, hoy)) {
                 continue;
             }
             
@@ -201,7 +186,6 @@ public class DispensacionService {
                     .medicamento(medicamento)
                     .lote(lote)
                     .cantidad(aDescontar)
-                    .motivoExcepcionFefo(motivo)
                     .build();
             dispensacion.agregarDetalle(detalle);
             
@@ -215,13 +199,10 @@ public class DispensacionService {
         }
     }
 
-    /**
-     * Un lote próximo a vencer requiere autorización cuando existe más de un lote vigente.
-     * Si se eligió el lote FEFO, conserva el descuento automático y la distribución entre lotes.
-     */
-    private String dispensarLoteSeleccionado(Dispensacion dispensacion, Medicamento medicamento,
-                                             DispensacionItemRequest item, Usuario user, LocalDate hoy) {
-        List<Lote> lotes = loteRepository.findVigentesFEFOParaLockear(medicamento.getId(), hoy);
+    private void dispensarLoteSeleccionado(Dispensacion dispensacion, Medicamento medicamento,
+                                           DispensacionItemRequest item, Usuario user, LocalDate hoy) {
+        List<Lote> lotes = loteRepository.findVigentesFEFOParaLockear(
+                medicamento.getId(), hoy.plusDays(DIAS_MINIMOS_ANTES_DE_VENCER));
         Lote loteFefo = lotes.isEmpty() ? null : lotes.get(0);
 
         Lote loteElegido = loteRepository.findByIdParaActualizar(item.getLoteId())
@@ -231,18 +212,21 @@ public class DispensacionService {
             throw new BusinessRuleException("LOTE_NO_CORRESPONDE", "El lote " + loteElegido.getNumeroLote() + " no corresponde al medicamento " + medicamento.getNombre());
         }
 
-        // RN03: un lote vencido nunca puede dispensarse
         if (loteElegido.isVencido() || loteElegido.getEstado() != Lote.Estado.ACTIVO) {
             throw new BusinessRuleException("LOTE_VENCIDO", "El lote " + loteElegido.getNumeroLote() + " esta vencido y no puede dispensarse");
         }
+        if (!estaDentroDelPlazoDeDispensacion(loteElegido, hoy)) {
+            throw new BusinessRuleException("LOTE_PROXIMO_A_VENCER",
+                    "El lote " + loteElegido.getNumeroLote()
+                            + " debe tener mas de " + DIAS_MINIMOS_ANTES_DE_VENCER
+                            + " dias antes de vencer para dispensarse.");
+        }
 
         boolean loteFefoSeleccionado = loteFefo != null && loteFefo.getId().equals(loteElegido.getId());
-        boolean requiereAutorizacion = requiereAutorizacionFefo(lotes, loteElegido, hoy);
-        String motivo = validarAutorizacionFefo(item, user, requiereAutorizacion);
 
         if (loteFefoSeleccionado) {
-            descontarPorFefo(dispensacion, medicamento, item.getCantidad(), user, hoy, lotes, motivo);
-            return motivo;
+            descontarPorFefo(dispensacion, medicamento, item.getCantidad(), user, hoy, lotes);
+            return;
         }
 
         if (!loteElegido.tieneStock(item.getCantidad())) {
@@ -258,43 +242,22 @@ public class DispensacionService {
                 .medicamento(medicamento)
                 .lote(loteElegido)
                 .cantidad(item.getCantidad())
-                .motivoExcepcionFefo(motivo)
                 .build();
         dispensacion.agregarDetalle(detalle);
         
         registrarSalida(loteElegido, user, item.getCantidad(), stockAnterior, loteElegido.getCantidadActual(), dispensacion);
         
-        return motivo;
     }
 
-    private String validarAutorizacionFefo(DispensacionItemRequest item, Usuario user, boolean requerida) {
-        String motivo = item.getMotivoExcepcionFefo() == null ? null : item.getMotivoExcepcionFefo().trim();
-        boolean autorizacionSolicitada = motivo != null && !motivo.isEmpty();
-        if (!requerida && !autorizacionSolicitada) {
-            return null;
-        }
-        if (autorizacionSolicitada && !configuracionService.getBoolean(
-                ConfiguracionService.CLAVE_PERMITIR_EXCEPCION_FEFO, true)) {
-            throw new BusinessRuleException("FEFO_EXCEPCION_DESHABILITADA",
-                    "Las autorizaciones FEFO están deshabilitadas en la configuración del sistema");
-        }
-        if (user == null || user.getNombreRol() == null || !ROL_JEFE_FARMACIA.equals(user.getNombreRol())) {
-            throw new BusinessRuleException("SOLO_JEFE_FARMACIA",
-                    "Solo el Jefe de Farmacia puede autorizar la dispensación de un lote próximo a vencer");
-        }
-        if (!autorizacionSolicitada) {
-            throw new BusinessRuleException("MOTIVO_OBLIGATORIO",
-                    "La autorización FEFO requiere un motivo obligatorio");
-        }
-        return motivo;
+    boolean esLoteDisponibleParaDispensar(Lote lote, LocalDate hoy) {
+        return lote.getEstado() == Lote.Estado.ACTIVO
+                && lote.getCantidadActual() != null
+                && lote.getCantidadActual() > 0
+                && estaDentroDelPlazoDeDispensacion(lote, hoy);
     }
 
-    private boolean estaProximoAVencer(Lote lote, LocalDate hoy) {
-        return !lote.getFechaVencimiento().isAfter(hoy.plusDays(configuracionService.getDiasProximo()));
-    }
-
-    boolean requiereAutorizacionFefo(List<Lote> lotes, Lote lote, LocalDate hoy) {
-        return lotes.size() > 1 && estaProximoAVencer(lote, hoy);
+    boolean estaDentroDelPlazoDeDispensacion(Lote lote, LocalDate hoy) {
+        return lote.getFechaVencimiento().isAfter(hoy.plusDays(DIAS_MINIMOS_ANTES_DE_VENCER));
     }
     
     private void registrarSalida(Lote lote, Usuario user, int cantidad, int stockAnterior, int stockNuevo,

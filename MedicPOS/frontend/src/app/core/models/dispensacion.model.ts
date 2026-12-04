@@ -1,6 +1,6 @@
 /* ============================================
    M05 DISPENSACION (caja)
-   Reglas: RN02 lote que vence primero, RN03 nunca vencido, RN05.0 una receta una dispensacion.
+   Reglas: RN02 lote que vence primero, RN03 no dispensar lotes dentro de 21 dias del vencimiento.
    ============================================ */
 
 import { Lote } from './inventario.model';
@@ -114,7 +114,5 @@ export interface DispensacionFormItem {
   loteSeleccionadoId: number | null;
   loteForzado: boolean;
   cantidad: number;
-  excepcionLoteDistinto: boolean;
-  motivoExcepcionLoteDistinto: string;
   error?: string;
 }

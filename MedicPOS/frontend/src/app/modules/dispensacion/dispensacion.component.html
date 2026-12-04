@@ -3,7 +3,7 @@
     <div>
       <h1 class="fm-page-title">Dispensación en caja</h1>
       <p class="fm-page-subtitle">
-        Cada receta genera un ticket. El sistema elige automáticamente el lote que vence primero y nunca usa lotes vencidos.
+        Cada receta genera un ticket. El sistema prioriza el lote que vence primero y excluye los que vencen dentro de 21 días.
       </p>
     </div>
     <div class="fm-page-actions dis-segments">
@@ -150,14 +150,14 @@
                 />
               </div>
               <div class="fm-field">
-                <label class="fm-label" [for]="'lote-' + item.medicamentoId">Lote (sugerido: el que vence primero)</label>
+                <label class="fm-label" [for]="'lote-' + item.medicamentoId">Lote (sugerido: FEFO)</label>
                 <select
                   [id]="'lote-' + item.medicamentoId"
                   class="fm-select"
                   [value]="item.loteSeleccionadoId ?? ''"
                   (change)="setLote(item.medicamentoId, +$any($event.target).value)"
                 >
-                  <option *ngIf="item.lotesDisponibles.length === 0" [ngValue]="null">Sin lotes vigentes</option>
+                  <option *ngIf="item.lotesDisponibles.length === 0" [ngValue]="null">Sin lotes disponibles dentro del plazo</option>
                   <option
                     *ngFor="let lote of item.lotesDisponibles; let i = index"
                     [ngValue]="lote.id"
@@ -168,30 +168,7 @@
               </div>
             </div>
 
-            <div class="dis-fefo" *ngIf="item.lotesDisponibles.length > 1">
-              <svg-icon name="clock" [size]="15" />
-              <span>Se aplica FEFO. Un lote próximo a vencer requiere autorización cuando hay más de un lote disponible.</span>
-              <button
-                *ngIf="requiereAutorizacionFefo(item) && puedeExcepcionLoteDistinto() && excepcionLoteDistintoPermitida()"
-                type="button"
-                class="fm-btn fm-btn--sm fm-btn--secondary"
-                (click)="abrirExcepcionSeleccionada(item)"
-              >
-                Autorizar dispensación
-              </button>
-            </div>
-
-            <div class="fm-alert fm-alert--warning" *ngIf="requiereAutorizacionFefo(item)">
-              <svg-icon name="warning" [size]="16" />
-              <span>El lote está próximo a vencer y requiere autorización del Jefe de Farmacia para dispensarse.</span>
-            </div>
-
-            <div class="fm-alert fm-alert--warning" *ngIf="item.excepcionLoteDistinto">
-              <svg-icon name="warning" [size]="16" />
-              <span>Autorización FEFO: {{ item.motivoExcepcionLoteDistinto }}</span>
-            </div>
-
-            <div class="fm-alert fm-alert--error" *ngIf="item.error">
+            <div class="fm-alert fm-alert--error" *ngIf="item.error && item.lotesDisponibles.length > 0">
               <svg-icon name="error" [size]="16" />
               <span>{{ item.error }}</span>
             </div>
@@ -351,35 +328,6 @@
   </div>
   <ng-container modalFooter>
     <button type="button" class="fm-btn fm-btn--secondary" (click)="cerrarTicket()">Cerrar</button>
-  </ng-container>
-</app-fm-modal>
-
-<app-fm-modal *ngIf="excepcionModal()" title="Autorizar dispensación FEFO" (closed)="cerrarExcepcion()">
-  <div class="fm-alert fm-alert--warning">
-    <svg-icon name="warning" [size]="18" />
-    <span>
-      Este lote está próximo a vencer. Solo el Jefe de Farmacia puede autorizar la dispensación, que quedará
-      registrada en el historial con el motivo.
-    </span>
-  </div>
-  <form [formGroup]="excepcionForm" (ngSubmit)="confirmarExcepcion()" novalidate>
-    <div class="fm-field" [class.fm-field--invalid]="excepcionForm.controls.motivo.invalid && excepcionForm.controls.motivo.touched">
-      <label class="fm-label" for="excepcion-motivo">Motivo <span class="fm-label__required">*</span></label>
-      <textarea
-        id="excepcion-motivo"
-        class="fm-textarea"
-        formControlName="motivo"
-        maxlength="300"
-        placeholder="Indica el motivo para dispensar este lote próximo a vencer"
-      ></textarea>
-      <span class="fm-error" *ngIf="excepcionForm.controls.motivo.invalid && excepcionForm.controls.motivo.touched">
-        El motivo es obligatorio y debe tener al menos 10 caracteres.
-      </span>
-    </div>
-  </form>
-  <ng-container modalFooter>
-    <button type="button" class="fm-btn fm-btn--secondary" (click)="cerrarExcepcion()">Cancelar</button>
-    <button type="button" class="fm-btn fm-btn--primary" (click)="confirmarExcepcion()">Autorizar</button>
   </ng-container>
 </app-fm-modal>
 

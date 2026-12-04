@@ -48,9 +48,10 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
     @Query("SELECT l FROM Lote l WHERE l.medicamento.id = :medicamentoId " +
             "AND l.estado = com.medicalstore.pos.entity.Lote$Estado.ACTIVO " +
             "AND l.cantidadActual > 0 " +
-            "AND l.fechaVencimiento >= :hoy " +
+            "AND l.fechaVencimiento > :fechaLimite " +
             "ORDER BY l.fechaVencimiento ASC, l.id ASC")
-    List<Lote> findVigentesFEFOParaLockear(@Param("medicamentoId") Long medicamentoId, @Param("hoy") LocalDate hoy);
+    List<Lote> findVigentesFEFOParaLockear(@Param("medicamentoId") Long medicamentoId,
+                                           @Param("fechaLimite") LocalDate fechaLimite);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT l FROM Lote l WHERE l.id = :id")
