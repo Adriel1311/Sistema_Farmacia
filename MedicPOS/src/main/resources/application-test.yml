@@ -1,8 +1,30 @@
 spring:
   profiles:
     active: test
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/farmamed_test?currentSchema=farmamed,public}
+    username: ${DATABASE_USERNAME:farmamed_test}
+    password: ${DATABASE_PASSWORD:farmamed_test}
+  security:
+    jwt:
+      secret: test-only-farmamed-jwt-signing-key-with-at-least-32-bytes
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  sql:
+    init:
+      mode: always
 
 farmamed:
   rate-limit:
     requests-per-minute: 10000
     login-requests-per-minute: 10000
+  bootstrap:
+    demo-users-enabled: true
+    demo-password: FarmaMed2026
+  monitoring:
+    username: test-monitoring
+    password: test-only-monitoring-password
+
+factiliza:
+  mock-enabled: true

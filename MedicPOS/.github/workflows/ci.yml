@@ -171,7 +171,7 @@ jobs:
           retention-days: 7
 
   frontend-build:
-    name: Frontend Build & Test
+    name: Frontend Build
     runs-on: ubuntu-latest
     
     steps:
@@ -191,16 +191,6 @@ jobs:
         run: |
           cd MedicPOS/frontend
           npm ci
-
-      - name: Run linter
-        run: |
-          cd MedicPOS/frontend
-          npm run lint
-
-      - name: Run tests
-        run: |
-          cd MedicPOS/frontend
-          npm run test -- --watch=false --browsers=ChromeHeadless
 
       - name: Build production
         run: |

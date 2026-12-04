@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -81,6 +82,16 @@ public class AuditoriaService {
     @Transactional(readOnly = true)
     public List<Auditoria> getAlertasAtendidas() {
         return auditoriaRepository.findByEntidadAndAccion("Alerta", Auditoria.Accion.ALERTA_ATENDIDA.name());
+    }
+
+    /**
+     * Elimina registros de auditoría antiguos (para limpieza diaria).
+     * Retiene últimos N días configurables.
+     */
+    @Transactional
+    public int eliminarAntiguos(LocalDate fechaCorte) {
+        int eliminados = auditoriaRepository.deleteByFechaHoraBefore(fechaCorte.atStartOfDay());
+        return eliminados;
     }
     
     private AuditoriaResponse mapToResponse(Auditoria a) {

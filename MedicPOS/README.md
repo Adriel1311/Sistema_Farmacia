@@ -110,9 +110,9 @@ Swagger UI available at: `http://localhost:8080/swagger-ui.html`
 cd MedicPOS
 mvn clean verify
 
-# Frontend tests
+# Frontend production build
 cd frontend
-npm run test -- --watch=false --browsers=ChromeHeadless
+npm run build
 ```
 
 ## CI/CD Pipeline
@@ -122,8 +122,27 @@ GitHub Actions workflow (`.github/workflows/ci.yml`):
 - ✅ Build & Package
 - ✅ Code Quality (Spotless, Checkstyle)
 - ✅ Security (OWASP Dependency Check)
-- ✅ Frontend Build & Tests
+- ✅ Frontend Production Build
 - ✅ Dependency Vulnerability Scan
+
+## Monitoring
+
+The optional Prometheus, Grafana, and Alertmanager stack is started from `MedicPOS`:
+
+```bash
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+The monitoring web interfaces bind to localhost only; use an SSH tunnel or a
+secured reverse proxy to access them remotely.
+
+Set `FARMAMED_MONITORING_USERNAME`, `FARMAMED_MONITORING_PASSWORD`,
+`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, and
+`ALERTMANAGER_SMTP_PASSWORD_FILE` in the environment. The SMTP password must
+be in a local file outside version control. Before enabling email alerts, update
+the SMTP host, sender, SMTP username, and recipient addresses in
+`monitoring/alertmanager.yml` for your mail provider. Example addresses ending
+in `.invalid` are placeholders and will not receive mail.
 
 ## Security
 

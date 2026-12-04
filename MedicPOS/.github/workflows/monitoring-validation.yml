@@ -1,0 +1,192 @@
+name: Monitoring Validation
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'MedicPOS/pom.xml'
+      - 'MedicPOS/src/main/resources/application.yml'
+      - 'MedicPOS/src/main/java/**/security/SecurityConfig.java'
+      - 'MedicPOS/src/main/java/**/config/ActuatorConfig.java'
+      - 'MedicPOS/monitoring/**'
+      - 'MedicPOS/docker-compose.monitoring.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'MedicPOS/pom.xml'
+      - 'MedicPOS/src/main/resources/application.yml'
+      - 'MedicPOS/src/main/java/**/security/SecurityConfig.java'
+      - 'MedicPOS/src/main/java/**/config/ActuatorConfig.java'
+      - 'MedicPOS/monitoring/**'
+      - 'MedicPOS/docker-compose.monitoring.yml'
+
+jobs:
+  validate-monitoring:
+    name: Validate Monitoring Endpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: farmamed_test
+          POSTGRES_USER: farmamed_test
+          POSTGRES_PASSWORD: farmamed_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U farmamed_test -d farmamed_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: jdbc:postgresql://localhost:5432/farmamed_test?currentSchema=farmamed,public
+      DATABASE_USERNAME: farmamed_test
+      DATABASE_PASSWORD: farmamed_test
+      FARMAMED_MONITORING_USERNAME: ci-monitoring
+      FARMAMED_MONITORING_PASSWORD: ci-monitoring-password
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Build and run tests
+        run: |
+          cd MedicPOS
+          mvn clean verify -Dspring.profiles.active=test -DskipITs=false
+
+      - name: Start Application
+        run: |
+          cd MedicPOS
+          nohup mvn spring-boot:run -Dspring.profiles.active=test > app.log 2>&1 &
+          echo $! > app.pid
+          # Wait for application to start
+          started=false
+          for i in {1..60}; do
+            if curl -s -f http://localhost:8080/actuator/health/liveness > /dev/null 2>&1; then
+              echo "Application started successfully"
+              started=true
+              break
+            fi
+            echo "Waiting for application... ($i/60)"
+            sleep 2
+          done
+          if [ "$started" != true ]; then
+            echo "Application failed to start"
+            cat app.log
+            exit 1
+          fi
+
+      - name: Validate Health Endpoints
+        run: |
+          echo "=== Testing /actuator/health/liveness ==="
+          curl -f -s http://localhost:8080/actuator/health/liveness | jq '.status'
+          
+          echo "=== Testing /actuator/health/readiness ==="
+          curl -f -s http://localhost:8080/actuator/health/readiness | jq '.status'
+
+          echo "=== Confirming protected metrics reject anonymous access ==="
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/actuator/prometheus)
+          test "$status" = "401"
+          
+          echo "=== Testing /actuator/health ==="
+          curl -f -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/health | jq '.status, .components'
+          
+          echo "=== Testing /actuator/prometheus ==="
+          curl -f -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | head -20
+          
+          echo "=== Testing /actuator/metrics ==="
+          curl -f -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/metrics | jq '.names[]' | head -20
+          
+          echo "=== Testing /actuator/metrics/http.server.requests ==="
+          curl -f -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/metrics/http.server.requests | jq '.measurements[] | {name: .statistic, value: .value}'
+          
+          echo "=== Testing /actuator/info ==="
+          curl -f -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/info | jq '.'
+
+      - name: Validate Prometheus Metrics
+        run: |
+          echo "=== Checking JVM metrics ==="
+          curl -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | grep -q "jvm_memory_used_bytes" && echo "✓ jvm_memory_used_bytes present" || (echo "✗ jvm_memory_used_bytes missing" && exit 1)
+          curl -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | grep -q "jvm_gc_pause_seconds" && echo "✓ jvm_gc_pause_seconds present" || (echo "✗ jvm_gc_pause_seconds missing" && exit 1)
+          curl -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | grep -q "jvm_threads_live_threads" && echo "✓ jvm_threads_live_threads present" || (echo "✗ jvm_threads_live_threads missing" && exit 1)
+          
+          echo "=== Checking HTTP metrics ==="
+          curl -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | grep -q "http_server_requests_seconds" && echo "✓ http_server_requests_seconds present" || (echo "✗ http_server_requests_seconds missing" && exit 1)
+          
+          echo "=== Checking DB pool metrics ==="
+          curl -s -u "$FARMAMED_MONITORING_USERNAME:$FARMAMED_MONITORING_PASSWORD" http://localhost:8080/actuator/prometheus | grep -q "hikaricp_connections" && echo "✓ hikaricp_connections present" || (echo "✗ hikaricp_connections missing" && exit 1)
+
+      - name: Cleanup
+        if: always()
+        run: |
+          if [ -f MedicPOS/app.pid ]; then
+            kill $(cat MedicPOS/app.pid) 2>/dev/null || true
+          fi
+          pkill -f "spring-boot:run" 2>/dev/null || true
+          sleep 2
+
+  validate-docker-compose:
+    name: Validate Docker Compose Monitoring Stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: validate-monitoring
+    env:
+      FARMAMED_MONITORING_USERNAME: ci-monitoring
+      FARMAMED_MONITORING_PASSWORD: ci-monitoring-password
+      GRAFANA_ADMIN_USER: ci-admin
+      GRAFANA_ADMIN_PASSWORD: ci-grafana-password
+      ALERTMANAGER_SMTP_PASSWORD_FILE: /tmp/alertmanager-smtp-password
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose Syntax
+        run: |
+          umask 077
+          : > "$ALERTMANAGER_SMTP_PASSWORD_FILE"
+          docker compose -f MedicPOS/docker-compose.monitoring.yml config
+
+      - name: Start Monitoring Stack
+        run: |
+          docker compose -f MedicPOS/docker-compose.monitoring.yml up -d
+          sleep 30
+
+      - name: Validate Prometheus
+        run: |
+          curl -f -s http://localhost:9090/-/healthy
+          curl -f -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | select(.job=="farmamed-backend") | .health'
+
+      - name: Validate Grafana
+        run: |
+          curl -f -s http://localhost:3000/api/health | jq '.database'
+          curl -f -s -u "$GRAFANA_ADMIN_USER:$GRAFANA_ADMIN_PASSWORD" \
+            'http://localhost:3000/api/search?query=FarmaMed' \
+            | jq -e 'any(.[]; .uid == "farmamed-overview")'
+
+      - name: Validate Alertmanager
+        run: |
+          curl -f -s http://localhost:9093/-/healthy
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker compose -f MedicPOS/docker-compose.monitoring.yml down -v

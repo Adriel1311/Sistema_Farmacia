@@ -3,9 +3,11 @@ import {
   HttpEvent,
   HttpHandler,
   HttpInterceptor,
-  HttpRequest
+  HttpRequest,
+  HttpErrorResponse
 } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { AuthService } from '../core/services/auth.service';
 
 @Injectable()
@@ -23,6 +25,13 @@ export class TokenInterceptor implements HttpInterceptor {
     return next.handle(
       request.clone({
         setHeaders: { Authorization: `Bearer ${token}` }
+      })
+    ).pipe(
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.auth.logout();
+        }
+        return throwError(() => error);
       })
     );
   }

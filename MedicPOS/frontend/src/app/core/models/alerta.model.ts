@@ -30,6 +30,14 @@ export const ALERTA_PRIORIDAD_LABELS: Record<AlertaPrioridad, string> = {
   [AlertaPrioridad.BAJA]: 'Baja'
 };
 
+export const ICONOS_TIPO: Record<AlertaTipo, string> = {
+  [AlertaTipo.STOCK_CRITICO]: 'box',
+  [AlertaTipo.PROXIMO_VENCER]: 'calendar',
+  [AlertaTipo.VENCIDO]: 'warning',
+  [AlertaTipo.ORDEN_SUGERIDA]: 'orden',
+  [AlertaTipo.RECETA_VIGENTE]: 'receta'
+};
+
 export interface Alerta {
   clave: string;
   tipo: AlertaTipo;

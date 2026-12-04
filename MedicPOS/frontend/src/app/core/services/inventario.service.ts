@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { API } from '../constants/api-endpoints';
 import {
@@ -49,6 +50,12 @@ export class InventarioService {
 
   sincronizarVencidos(): Observable<number> {
     return this.api.post<number>(API.lotes.sincronizarVencidos);
+  }
+
+  sugerirNumeroLote(medicamentoId: number): Observable<string> {
+    return this.api.get<{ numeroLote: string }>(API.lotes.sugerirNumero, { medicamentoId }).pipe(
+      map(response => response.numeroLote)
+    );
   }
 
   getMovimientos(): Observable<MovimientoInventario[]> {

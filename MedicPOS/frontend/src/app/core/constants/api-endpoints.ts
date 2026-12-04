@@ -41,7 +41,8 @@ export const API = {
     criticos: '/lotes/criticos',
     byId: (id: number) => `/lotes/${id}`,
     medicamento: (medicamentoId: number) => `/lotes/medicamento/${medicamentoId}`,
-    sincronizarVencidos: '/lotes/sincronizar-vencidos'
+    sincronizarVencidos: '/lotes/sincronizar-vencidos',
+    sugerirNumero: '/lotes/sugerir-numero'
   },
   medicamentos: {
     base: '/medicamentos',

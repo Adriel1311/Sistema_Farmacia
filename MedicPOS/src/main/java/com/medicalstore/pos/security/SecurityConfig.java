@@ -5,6 +5,7 @@ import com.medicalstore.pos.config.SecurityHeadersFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -13,11 +14,14 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.util.StringUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -55,6 +59,12 @@ public class SecurityConfig {
      */
     @Value("${farmamed.cors.origins:http://localhost:4200}")
     private String[] origenesPermitidos;
+
+    @Value("${farmamed.monitoring.username:}")
+    private String monitoringUsername;
+
+    @Value("${farmamed.monitoring.password:}")
+    private String monitoringPassword;
     
     public SecurityConfig(UserDetailsService userDetailsService,
                           JwtAuthenticationFilter jwtAuthenticationFilter,
@@ -101,6 +111,49 @@ public class SecurityConfig {
     }
     
     @Bean
+    @Order(1)
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity http,
+                                                   PasswordEncoder passwordEncoder,
+                                                   org.springframework.core.env.Environment environment)
+            throws Exception {
+        boolean hasMonitoringUsername = StringUtils.hasText(monitoringUsername);
+        boolean hasMonitoringPassword = StringUtils.hasText(monitoringPassword);
+        boolean production = environment.acceptsProfiles(
+                org.springframework.core.env.Profiles.of("prod", "production"));
+
+        if (hasMonitoringUsername != hasMonitoringPassword || (production && !hasMonitoringUsername)) {
+            throw new IllegalStateException(
+                    "Configure both FARMAMED_MONITORING_USERNAME and FARMAMED_MONITORING_PASSWORD");
+        }
+
+        http.securityMatcher("/actuator/**")
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                .requestMatchers(HttpMethod.GET,
+                    "/actuator/health", "/actuator/health/**",
+                    "/actuator/info", "/actuator/metrics", "/actuator/metrics/**",
+                    "/actuator/prometheus").authenticated()
+                .anyRequest().denyAll());
+
+        if (hasMonitoringUsername) {
+            DaoAuthenticationProvider monitoringProvider = new DaoAuthenticationProvider();
+            monitoringProvider.setUserDetailsService(new InMemoryUserDetailsManager(
+                    User.withUsername(monitoringUsername)
+                            .password(passwordEncoder.encode(monitoringPassword))
+                            .roles("MONITORING")
+                            .build()));
+            monitoringProvider.setPasswordEncoder(passwordEncoder);
+            http.authenticationProvider(monitoringProvider)
+                .httpBasic(basic -> {});
+        }
+
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))

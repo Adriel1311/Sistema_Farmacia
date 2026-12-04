@@ -111,19 +111,12 @@ Rules:
 ### TypeScript/Angular (Frontend)
 
 ```bash
-# Lint
-npm run lint
-
-# Format
-npm run format
+# Production build
+npm run build
 ```
 
-Rules:
-- 2-space indentation
-- 100-character line limit
-- Single quotes
-- Trailing commas
-- Prettier + ESLint
+The frontend package currently does not define linting or formatting scripts.
+Follow the existing Angular and TypeScript conventions when contributing.
 
 ## Testing
 
@@ -142,16 +135,9 @@ mvn test -Dtest=AuthServiceTest
 
 ### Frontend Tests
 
-```bash
-# Unit tests
-npm run test
-
-# E2E tests
-npm run e2e
-
-# Watch mode
-npm run test:watch
-```
+Frontend unit and E2E test targets are not configured yet. The CI pipeline
+currently verifies the production build; add test targets and specs before
+relying on frontend automated test coverage.
 
 ### Test Requirements
 

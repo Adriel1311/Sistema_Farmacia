@@ -42,7 +42,7 @@ main
 | `build` | Maven Build & Package | ✅ |
 | `code-quality` | Spotless + Checkstyle | ✅ |
 | `dependency-check` | OWASP Dependency Check | ✅ |
-| `frontend-build` | Frontend Build & Tests | ✅ |
+| `frontend-build` | Frontend Production Build | ✅ |
 
 ## Develop Branch Protection
 
@@ -177,11 +177,8 @@ OWASP Dependency Check
 ### Frontend Build (`frontend-build`)
 ```yaml
 npm run build
-npm run test -- --watch=false
 ```
-- Angular production build
-- Unit tests (Karma/Jasmine)
-- Linting
+- Angular production build. Frontend test and lint targets are not configured.
 
 ## Bypass Procedures (Emergency Only)
 

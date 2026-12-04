@@ -1,0 +1,139 @@
+groups:
+  - name: farmamed.rules
+    rules:
+      # Infraestructura - CPU
+      - alert: HighCPUUsage
+        expr: process_cpu_usage > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "CPU usage alto en {{ $labels.instance }}"
+          description: "CPU usage ha superado 85% por más de 5 minutos (valor actual: {{ $value | humanizePercentage }})"
+
+      - alert: HighMemoryUsage
+        expr: (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 5m
+        labels:
+          severity: critical
+          component: jvm
+        annotations:
+          summary: "JVM Heap Memory crítico en {{ $labels.instance }}"
+          description: "Heap memory usage ha superado 90% (valor actual: {{ $value | humanizePercentage }})"
+
+      - alert: HighNonHeapMemoryUsage
+        expr: (jvm_memory_used_bytes{area="nonheap"} / jvm_memory_max_bytes{area="nonheap"}) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "JVM Non-Heap Memory alto en {{ $labels.instance }}"
+          description: "Non-Heap memory usage ha superado 90%"
+
+      - alert: HighGCActivity
+        expr: rate(jvm_gc_pause_seconds_sum[5m]) / rate(jvm_gc_pause_seconds_count[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          component: jvm
+        annotations:
+          summary: "GC actividad alta en {{ $labels.instance }}"
+          description: "Tiempo promedio de GC supera 100ms"
+
+      # Aplicación - HTTP
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) by (instance)
+          /
+          sum(rate(http_server_requests_seconds_count[5m])) by (instance)
+          > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          component: application
+        annotations:
+          summary: "Error rate 5xx alto en {{ $labels.instance }}"
+          description: "Error rate 5xx ha superado 5% (actual: {{ $value | humanizePercentage }})"
+
+      - alert: HighClientErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"4.."}[5m])) by (instance)
+          /
+          sum(rate(http_server_requests_seconds_count[5m])) by (instance)
+          > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "Error rate 4xx alto en {{ $labels.instance }}"
+          description: "Error rate 4xx ha superado 20%"
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le, instance)) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: application
+        annotations:
+          summary: "Latencia P95 alta en {{ $labels.instance }}"
+          description: "P95 latency supera 2 segundos (actual: {{ $value }}s)"
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket[5m])) by (le, instance)) > 5
+        for: 5m
+        labels:
+          severity: critical
+          component: application
+        annotations:
+          summary: "Latencia P99 crítica en {{ $labels.instance }}"
+          description: "P99 latency supera 5 segundos (actual: {{ $value }}s)"
+
+      - alert: LowRequestRate
+        expr: sum(rate(http_server_requests_seconds_count[5m])) by (instance) < 0.01
+        for: 10m
+        labels:
+          severity: info
+          component: application
+        annotations:
+          summary: "Request rate muy bajo en {{ $labels.instance }}"
+          description: "Posible caída de tráfico o servicio inactivo"
+
+      # Base de datos - HikariCP
+      - alert: DBConnectionPoolExhausted
+        expr: |
+          sum by (instance) (hikaricp_connections_active)
+          /
+          sum by (instance) (hikaricp_connections_max)
+          > 0.9
+        for: 2m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "Pool de conexiones DB agotado en {{ $labels.instance }}"
+          description: "Uso del pool de conexiones supera 90% (actual: {{ $value | humanizePercentage }})"
+
+      - alert: DBConnectionPoolHighWait
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Espera alta para conexiones DB en {{ $labels.instance }}"
+
+      # Disponibilidad
+      - alert: ServiceDown
+        expr: up{job="farmamed-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: availability
+        annotations:
+          summary: "Servicio Farmamed DOWN en {{ $labels.instance }}"
+          description: "El servicio no responde a health checks desde hace 1 minuto"

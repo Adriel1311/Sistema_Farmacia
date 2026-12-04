@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/lotes")
@@ -77,5 +78,11 @@ public class LoteController extends BaseController {
     @Operation(summary = "Sincronizar lotes vencidos", description = "Marca VENCIDO los lotes cuya fecha ya paso")
     public ResponseEntity<Integer> sincronizarVencidos() {
         return ResponseEntity.ok(loteService.sincronizarVencidos());
+    }
+
+    @GetMapping("/sugerir-numero")
+    @Operation(summary = "Sugerir numero de lote", description = "Genera el siguiente numero consecutivo por medicamento y anio")
+    public ResponseEntity<Map<String, String>> sugerirNumeroLote(@RequestParam Long medicamentoId) {
+        return ResponseEntity.ok(Map.of("numeroLote", loteService.generarNumeroLoteSugerido(medicamentoId)));
     }
 }

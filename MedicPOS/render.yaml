@@ -1,9 +1,11 @@
 services:
   - type: web
     name: medical-store-pos-backend
-    env: java
-    buildCommand: ./mvnw clean package -DskipTests
-    startCommand: java -jar target/pos-backend-*.jar
+    runtime: docker
+    rootDir: MedicPOS
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health/liveness
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -11,8 +13,28 @@ services:
         sync: false
       - key: DATABASE_PASSWORD
         sync: false
+      - key: FACTILIZA_TOKEN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: RATE_LIMIT_TRUSTED_PROXIES
+        sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: FARMAMED_MONITORING_USERNAME
+        sync: false
+      - key: FARMAMED_MONITORING_PASSWORD
+        sync: false
+      - key: FARMAMED_BOOTSTRAP_ADMIN_USERNAME
+        sync: false
+      - key: FARMAMED_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: FARMAMED_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: FARMAMED_BOOTSTRAP_ADMIN_NOMBRES
+        sync: false
+      - key: FARMAMED_BOOTSTRAP_ADMIN_APELLIDOS
+        sync: false
       - key: PORT
         value: 8080
       - key: SPRING_PROFILES_ACTIVE

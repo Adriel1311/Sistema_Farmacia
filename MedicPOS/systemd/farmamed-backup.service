@@ -1,0 +1,29 @@
+[Unit]
+Description=FarmaMed Database Backup
+Documentation=https://github.com/farmamed/farmamed
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=farmamed
+Group=farmamed
+WorkingDirectory=/opt/farmamed
+ExecStart=/opt/farmamed/scripts/backup.sh
+EnvironmentFile=-/opt/farmamed/.env.prod
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=farmamed-backup
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/backups /var/log/farmamed
+
+# Resources
+MemoryMax=512M
+CPUQuota=50%

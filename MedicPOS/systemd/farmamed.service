@@ -1,0 +1,61 @@
+[Unit]
+Description=FarmaMed Backend - Hospital Pharmacy Management System
+Documentation=https://github.com/farmamed/farmamed
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=farmamed
+Group=farmamed
+WorkingDirectory=/opt/farmamed
+ExecStart=/usr/bin/java -jar \
+    -Xms512m \
+    -Xmx1g \
+    -XX:+UseG1GC \
+    -XX:MaxGCPauseMillis=200 \
+    -XX:+HeapDumpOnOutOfMemoryError \
+    -XX:HeapDumpPath=/var/log/farmamed/heapdump.hprof \
+    -Dspring.profiles.active=prod \
+    -Djava.security.egd=file:/dev/./urandom \
+    app.jar
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStop=/bin/kill -TERM $MAINPID
+
+# Restart policy
+Restart=on-failure
+RestartSec=10
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+# Environment
+EnvironmentFile=-/opt/farmamed/.env.prod
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/farmamed /var/log/farmamed /tmp
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+LimitCORE=infinity
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=farmamed
+
+[Install]
+WantedBy=multi-user.target

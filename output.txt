@@ -1,0 +1,20 @@
+UNIVERSIDAD TECNOLÓGICA DEL PERÚ
+Escuela Profesional de Ingeniería de Sistemas
+PLANTILLA DE DOCUMENTACIÓN DE CASOS DE PRUEBA PARA TESTING
+Curso Integrador I: Sistemas - Software
+
+1. Descripción General del Sistema
+📌 En esta sección el equipo debe redactar la descripción ejecutiva del sistema de software desarrollado en el curso. Debe abarcar el propósito general, el alcance funcional, el público objetivo y la propuesta de valor. A continuación, se presenta la especificación oficial basada en la documentación del sistema:
+ TodoCode Academy es una aplicación de cursos de programación online que permite a los usuarios registrarse, acceder a una amplia variedad de contenidos educativos y gestionar su progreso de aprendizaje. El sistema ofrece funcionalidades como inicio de sesión seguro, exploración de cursos disponibles, inscripción en clases, seguimiento del avance en cada curso y obtención de certificados al completar la formación. Además, cuenta con herramientas interactivas y evaluaciones para reforzar el conocimiento, proporcionando una experiencia de aprendizaje integral y accesible desde cualquier dispositivo.
+2. Descripción de Funcionalidades a Evaluar
+📌 Detalle minuciosamente las funcionalidades que serán sometidas a pruebas. Especifique las reglas de negocio y las respuestas esperadas ante entradas válidas e inválidas.
+2.1 Funcionalidad de Inicio de Sesión (Login)
+La funcionalidad de Login permite a los usuarios acceder de forma segura a sus cuentas ingresando su correo electrónico y contraseña registrados. El sistema valida las credenciales proporcionadas y, si son correctas, concede el acceso al panel principal personalizado, donde el usuario puede continuar con sus cursos, ver su progreso y acceder a todos los recursos disponibles. En caso de que las credenciales sean incorrectas, el sistema muestra un mensaje de error indicando que los datos no son válidos, sin permitir el acceso.
+3. Casos de Prueba  y Evidencia
+📌 Cada Caso de Prueba (Test Case) debe documentarse individualmente con su tabla correspondiente. A continuación se presenta el caso modelo TC-001 debidamente completado y explicado paso a paso.
+3.1 TC-001: Iniciar Sesión con usuario y contraseña correctos
+La prueba busca llevar a cabo la validación del inicio de sesión de un usuario registrado, ingresando credenciales correctas para confirmar que el sistema permita el acceso, dirija al panel principal y muestre el nombre del usuario en pantalla.
+
+📌 Luego de la table, es importante que adjunte en esta sección la captura de pantalla legible que respalde la ejecución del caso de prueba en su entorno local o servidor web de desarrollo. La captura debe mostrar claramente la barra de direcciones / navegador y la respuesta del sistema.
+[ INSERTAR CAPTURA DE PANTALLA DE EVIDENCIA DE LA PRUEBA AQUÍ ]
+(Imagen descriptiva del resultado obtenido en pantalla)

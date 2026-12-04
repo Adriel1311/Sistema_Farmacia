@@ -50,10 +50,16 @@
     </div>
 
     <div class="fm-field">
-      <label class="fm-label fm-label--checkbox">
-        <input type="checkbox" id="rec-pendientes" [checked]="soloPendientes()" (change)="cambiarSoloPendientes($any($event.target).checked)" />
-        <span>Solo pendientes</span>
-      </label>
+      <label class="fm-label" for="rec-pendientes">Estado</label>
+      <select
+        id="rec-pendientes"
+        class="fm-select"
+        [value]="soloPendientes()"
+        (change)="cambiarSoloPendientes($any($event.target).value === 'true')"
+      >
+        <option value="true">Solo pendientes</option>
+        <option value="false">Todas</option>
+      </select>
     </div>
     <button type="button" class="fm-btn fm-btn--ghost" (click)="limpiarFiltros()">Limpiar</button>
   </div>
@@ -172,7 +178,7 @@
       <div class="fm-field">
         <label class="fm-label" for="rec-tipo-receta">Tipo <span class="fm-label__required">*</span></label>
         <select id="rec-tipo-receta" class="fm-select" formControlName="tipoReceta">
-          <option *ngFor="let tipo of tipos" [value]="tipo">{{ tipoLabels[tipo] }}</option>
+          <option *ngFor="let tipo of tiposParaNuevaReceta" [value]="tipo">{{ tipoLabels[tipo] }}</option>
         </select>
       </div>
 

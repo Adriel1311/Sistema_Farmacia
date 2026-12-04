@@ -31,12 +31,6 @@ export class LoginComponent {
 
   private readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
 
-  constructor() {
-    if (this.auth.isAuthenticated()) {
-      void this.router.navigateByUrl(this.returnUrl ?? defaultRouteForRole(this.auth.getRole()));
-    }
-  }
-
   get usuario() {
     return this.form.controls.usuario;
   }

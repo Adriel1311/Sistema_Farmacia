@@ -10,6 +10,7 @@ import com.medicalstore.pos.entity.Usuario;
 import com.medicalstore.pos.repository.LoteRepository;
 import com.medicalstore.pos.repository.MedicamentoRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  * cuya clave coincide con la de la alerta (RN05.3).
  */
 @Service
+@Slf4j
 public class AlertaService {
     
     // Claves estables: se usan como identificador en la auditoria al atender
@@ -303,5 +305,19 @@ public class AlertaService {
         return getAll().stream()
                 .filter(a -> !Boolean.TRUE.equals(a.getAtendida()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Elimina alertas atendidas antiguas (para limpieza mensual).
+     * Como las alertas no se persisten, esto es un no-op pero mantiene compatibilidad.
+     * En implementación real con tabla de alertas, borraría registros atendidos > fecha.
+     */
+    @Transactional
+    public int eliminarAtendidasAntiguas(LocalDate fechaCorte) {
+        // Las alertas se calculan on-the-fly, no hay tabla física que limpiar.
+        // El estado "atendida" se deriva de auditoria.
+        // Este método existe para compatibilidad con MaintenanceScheduler.
+        log.info("Limpieza alertas atendidas > {} - No-op (alertas son computadas)", fechaCorte);
+        return 0;
     }
 }

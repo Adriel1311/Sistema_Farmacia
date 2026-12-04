@@ -39,6 +39,7 @@ export class RecetasListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly tipos = Object.values(TipoReceta);
+  readonly tiposParaNuevaReceta: TipoReceta[] = [TipoReceta.ASEGURADO, TipoReceta.PARTICULAR];
   readonly tipoLabels = TIPO_RECETA_LABELS;
   readonly hoy = todayIso();
 

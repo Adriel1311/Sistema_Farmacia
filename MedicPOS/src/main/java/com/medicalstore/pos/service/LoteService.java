@@ -19,7 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -61,9 +63,15 @@ public class LoteService {
             throw new BusinessRuleException("MEDICAMENTO_INACTIVO", "No se puede registrar lotes de un medicamento inactivo: " + medicamento.getNombre());
         }
         
-        // RN01b: un lote es de un solo medicamento y no se repite
-        if (loteRepository.existsByMedicamentoIdAndNumeroLote(medicamento.getId(), request.getNumeroLote())) {
-            throw new ConflictException("El lote " + request.getNumeroLote() + " ya esta registrado para " + medicamento.getNombre());
+        String numeroLote = request.getNumeroLote().trim().toUpperCase(Locale.ROOT);
+        if (loteRepository.existsNumeroLoteNormalizado(numeroLote)) {
+            throw new ConflictException("El numero de lote " + numeroLote + " ya esta registrado.");
+        }
+
+        String numeroLoteEsperado = generarNumeroLoteSugerido(medicamento);
+        if (!numeroLote.equals(numeroLoteEsperado)) {
+            throw new BusinessRuleException("NUMERO_LOTE_INVALIDO",
+                    "El numero de lote debe ser el consecutivo generado para el medicamento seleccionado.");
         }
         
         // RN01c: todo lote entra valido y en positivo
@@ -76,7 +84,7 @@ public class LoteService {
         
         Lote lote = Lote.builder()
                 .medicamento(medicamento)
-                .numeroLote(request.getNumeroLote())
+                .numeroLote(numeroLote)
                 .fechaIngreso(request.getFechaIngreso())
                 .fechaVencimiento(request.getFechaVencimiento())
                 .cantidadInicial(request.getCantidad())
@@ -188,6 +196,39 @@ public class LoteService {
         // RN05.2: evaluar alertas tras sincronización de vencidos
         alertScheduler.evaluarAlertasPostOperacion();
         return vencidos.size();
+    }
+
+    /**
+     * Alias para compatibilidad con MaintenanceScheduler.
+     * Sincroniza estados: vencidos -> VENCIDO, stock 0 -> BAJA.
+     */
+    @Transactional
+    public int sincronizarEstados() {
+        return sincronizarVencidos();
+    }
+
+    /**
+     * Cuenta lotes vencidos que aun tienen stock pero no han sido dados de baja.
+     * Para alerta horaria de lotes vencidos sin baja.
+     */
+    @Transactional(readOnly = true)
+    public int contarVencidosSinBaja(LocalDate hoy) {
+        return loteRepository.findVencidosConStock(hoy).size();
+    }
+
+    @Transactional(readOnly = true)
+    public String generarNumeroLoteSugerido(Long medicamentoId) {
+        Medicamento medicamento = medicamentoRepository.findById(medicamentoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicamento not found with id: " + medicamentoId));
+        return generarNumeroLoteSugerido(medicamento);
+    }
+
+    private String generarNumeroLoteSugerido(Medicamento medicamento) {
+        Long medicamentoId = medicamento.getId();
+        String prefijo = medicamento.getCodigo().trim().toUpperCase(Locale.ROOT)
+                + "-" + Year.now().getValue() + "-";
+        Integer maxSecuencia = loteRepository.findMaxSecuenciaByMedicamentoAndYear(medicamentoId, prefijo);
+        return prefijo + String.format(Locale.ROOT, "%03d", (maxSecuencia != null ? maxSecuencia : 0) + 1);
     }
     
     private void registrarMovimiento(Lote lote, Usuario user, MovimientoInventario.TipoMovimiento tipo,

@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/farmamed?currentSchema=farmamed,public}
     username: ${DATABASE_USERNAME:farmamed_app}
-    password: ${DATABASE_PASSWORD:farmamed_dev_2026}
+    password: ${DATABASE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -29,11 +29,11 @@ spring:
 
   security:
     jwt:
-      secret: ${JWT_SECRET:FarmaMedSecretKeyForJWTTokenGenerationHospitalSantaMaria2026}
+      secret: ${JWT_SECRET:}
       expiration: 86400000 # 24 horas en milisegundos
 
 server:
-  port: 8080
+  port: ${PORT:8080}
   error:
     include-message: never
     include-binding-errors: never
@@ -45,10 +45,24 @@ farmamed:
   rate-limit:
     requests-per-minute: ${RATE_LIMIT_RPM:100}
     login-requests-per-minute: ${RATE_LIMIT_LOGIN_RPM:5}
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:}
+
+  bootstrap:
+    demo-users-enabled: ${FARMAMED_BOOTSTRAP_DEMO_USERS:false}
+    demo-password: ${FARMAMED_BOOTSTRAP_DEMO_PASSWORD:}
+    admin:
+      username: ${FARMAMED_BOOTSTRAP_ADMIN_USERNAME:}
+      password: ${FARMAMED_BOOTSTRAP_ADMIN_PASSWORD:}
+      nombres: ${FARMAMED_BOOTSTRAP_ADMIN_NOMBRES:Administrador}
+      apellidos: ${FARMAMED_BOOTSTRAP_ADMIN_APELLIDOS:FarmaMed}
+      correo: ${FARMAMED_BOOTSTRAP_ADMIN_EMAIL:}
+  monitoring:
+    username: ${FARMAMED_MONITORING_USERNAME:}
+    password: ${FARMAMED_MONITORING_PASSWORD:}
 
 factiliza:
   base-url: ${FACTILIZA_BASE_URL:https://api.factiliza.com}
-  token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MjYxOCJ9.dMhTEx_V7iqhmCKI3tVsQcG3y9EzmExiPD0hkkdY-K0
+  token: ${FACTILIZA_TOKEN:}
   timeout-ms: ${FACTILIZA_TIMEOUT_MS:5000}
   connect-timeout-ms: ${FACTILIZA_CONNECT_TIMEOUT_MS:3000}
   mock-enabled: ${FACTILIZA_MOCK_ENABLED:false}
@@ -68,3 +82,27 @@ logging:
     org.springframework.security: INFO
     org.hibernate.SQL: WARN
     org.hibernate.type.descriptor.sql.BasicBinder: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+    metrics:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: ${spring.application.name}
+      environment: ${SPRING_PROFILES_ACTIVE:dev}

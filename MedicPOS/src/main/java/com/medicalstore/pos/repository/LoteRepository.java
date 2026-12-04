@@ -18,6 +18,16 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     boolean existsByMedicamentoIdAndNumeroLote(Long medicamentoId, String numeroLote);
 
+    @Query("SELECT CASE WHEN COUNT(l) > 0 THEN true ELSE false END FROM Lote l " +
+            "WHERE LOWER(TRIM(l.numeroLote)) = LOWER(TRIM(:numeroLote))")
+    boolean existsNumeroLoteNormalizado(@Param("numeroLote") String numeroLote);
+
+    @Query("SELECT COALESCE(MAX(CAST(SUBSTRING(l.numeroLote, LENGTH(:prefijo) + 1) AS integer)), 0) " +
+            "FROM Lote l WHERE l.medicamento.id = :medicamentoId " +
+            "AND l.numeroLote LIKE CONCAT(:prefijo, '%')")
+    Integer findMaxSecuenciaByMedicamentoAndYear(@Param("medicamentoId") Long medicamentoId,
+                                                  @Param("prefijo") String prefijo);
+
     /**
      * Lotes vigentes de un medicamento ordenados por FEFO (RN02).
      * Solo lotes no vencidos, en estado ACTIVO y con existencias.
@@ -147,4 +157,5 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
     @Query("SELECT COUNT(l) FROM Lote l WHERE l.estado = com.medicalstore.pos.entity.Lote$Estado.ACTIVO " +
             "AND l.cantidadActual > 0 AND l.fechaVencimiento < :hoy")
     long countVencidosConStock(@Param("hoy") LocalDate hoy);
+
 }

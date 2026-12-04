@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
-import { forkJoin, of } from 'rxjs';
-import { catchError, finalize } from 'rxjs/operators';
+import { EMPTY, forkJoin, of } from 'rxjs';
+import { catchError, finalize, switchMap } from 'rxjs/operators';
 
 import { SvgIconComponent } from '../../core/components/svg-icon/svg-icon.component';
 import { AuthService } from '../../core/services/auth.service';
@@ -12,7 +12,7 @@ import { Lote, LoteEstado, EstadoVencimiento } from '../../core/models/inventari
 import { Medicamento } from '../../core/models/catalogo.model';
 import { UserRole } from '../../core/models/user.model';
 
-type VistaLotes = 'TODOS' | 'CRITICOS' | 'PROXIMOS' | 'VENCIDOS';
+type VistaLotes = 'TODOS' | 'VIGENTES' | 'PROXIMOS' | 'CRITICOS' | 'VENCIDOS';
 
 @Component({
   selector: 'app-inventario-list',
@@ -49,7 +49,7 @@ export class InventarioListComponent {
 
   readonly form = this.fb.nonNullable.group({
     medicamentoId: [0, [Validators.required, Validators.min(1)]],
-    numeroLote: ['', [Validators.required, Validators.maxLength(30)]],
+    numeroLote: ['', [Validators.required, Validators.maxLength(50)]],
     fechaIngreso: [this.toInputDate(new Date()), [Validators.required]],
     fechaVencimiento: ['', [Validators.required]],
     cantidad: [1, [Validators.required, Validators.min(1)]],
@@ -58,16 +58,41 @@ export class InventarioListComponent {
 
   readonly visibles = computed<Lote[]>(() => {
     const filtro = this.texto().trim().toLowerCase();
-    return this.lotes().filter(lote => {
-      if (!filtro) {
-        return true;
+    const vista = this.vista();
+
+    const filtrados = this.lotes().filter(lote => {
+      // Filtro por vista (estado de vencimiento)
+      if (vista !== 'TODOS') {
+        const estadoEsperado = vista === 'VIGENTES' ? EstadoVencimiento.VERDE :
+                               vista === 'PROXIMOS' ? EstadoVencimiento.AMBAR :
+                               vista === 'CRITICOS' ? EstadoVencimiento.ROJO :
+                               EstadoVencimiento.NEGRO;
+        if (lote.estadoVencimiento !== estadoEsperado) return false;
       }
+
+      // Filtro por texto
+      if (!filtro) return true;
       return (
         lote.numeroLote.toLowerCase().includes(filtro) ||
         lote.medicamentoNombre.toLowerCase().includes(filtro) ||
         lote.medicamentoCodigo.toLowerCase().includes(filtro)
       );
     });
+
+    // En vista TODOS: ordenar por prioridad de semáforo (VERDE→AMBAR→ROJO→NEGRO) y luego FEFO
+    if (vista === 'TODOS') {
+      const prioridad: Record<EstadoVencimiento, number> = {
+        VERDE: 0, AMBAR: 1, ROJO: 2, NEGRO: 3
+      };
+      return [...filtrados].sort((a, b) => {
+        const diff = prioridad[a.estadoVencimiento] - prioridad[b.estadoVencimiento];
+        if (diff !== 0) return diff;
+        return new Date(a.fechaVencimiento).getTime() - new Date(b.fechaVencimiento).getTime();
+      });
+    }
+
+    // En vistas específicas: mantener orden FEFO (fechaVencimiento ASC)
+    return filtrados;
   });
 
   readonly conteos = computed(() => {
@@ -83,6 +108,24 @@ export class InventarioListComponent {
 
   constructor() {
     this.cargar();
+    this.form.controls.medicamentoId.valueChanges.pipe(
+      switchMap(id => {
+        this.form.controls.numeroLote.setValue('', { emitEvent: false });
+        this.formError.set('');
+        if (id <= 0) {
+          return EMPTY;
+        }
+        return this.inventario.sugerirNumeroLote(id).pipe(
+          catchError((err: Error) => {
+            this.formError.set(err.message || 'No se pudo generar el numero de lote.');
+            return EMPTY;
+          })
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: numero => this.form.controls.numeroLote.setValue(numero, { emitEvent: false })
+    });
   }
 
   refrescar(): void {
@@ -111,8 +154,9 @@ export class InventarioListComponent {
 
   abrirModal(): void {
     this.formError.set('');
+    const medicamentoId = this.medicamentoFiltro() ?? 0;
     this.form.reset({
-      medicamentoId: this.medicamentoFiltro() ?? 0,
+      medicamentoId,
       numeroLote: '',
       fechaIngreso: this.toInputDate(new Date()),
       fechaVencimiento: '',
@@ -137,9 +181,15 @@ export class InventarioListComponent {
   }
 
   guardar(): void {
-    if (this.form.invalid || this.fechaInvalida()) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.formError.set('Revisa los datos del lote: la fecha de vencimiento debe ser posterior al ingreso.');
+      this.formError.set(this.form.controls.numeroLote.invalid
+        ? 'No se pudo generar el numero de lote. Selecciona de nuevo el medicamento.'
+        : 'Completa los campos obligatorios del lote.');
+      return;
+    }
+    if (this.fechaInvalida()) {
+      this.formError.set('La fecha de vencimiento debe ser posterior a la fecha de ingreso.');
       return;
     }
 
@@ -161,11 +211,11 @@ export class InventarioListComponent {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: lote => {
-          this.cerrarModal();
-          this.success.set(`Lote ${lote.numeroLote} registrado con ${lote.cantidadInicial} unidades.`);
-          this.cargar();
-        },
+next: lote => {
+            this.cerrarModal();
+            this.success.set(`Lote ${lote.numeroLote} registrado con ${lote.cantidadInicial} unidades.`);
+            this.cargar();
+          },
         error: (err: Error) => this.formError.set(err.message || 'No se pudo registrar el lote.')
       });
   }
@@ -207,7 +257,7 @@ export class InventarioListComponent {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(({ lotes, medicamentos }) => {
-        this.lotes.set(this.aplicarVista(lotes, this.vista()));
+        this.lotes.set(lotes);
         this.medicamentos.set(medicamentos);
       });
   }

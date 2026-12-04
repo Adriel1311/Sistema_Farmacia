@@ -33,10 +33,12 @@ public class ConfiguracionService {
     public static final String CLAVE_HORA_EVALUACION = "alertas.hora.evaluacion";
     public static final String CLAVE_ORDEN_SUGERIDA_AUTO = "orden.sugerida.automatica";
     public static final String CLAVE_PERMITIR_EXCEPCION_FEFO = "fefo.permitir.excepcion";
+    public static final String CLAVE_AUDITORIA_RETENCION_DIAS = "auditoria.retencion.dias";
     
     // Valores por defecto (RN04: umbrales 30/60 validados con el docente)
     public static final int DEFAULT_DIAS_CRITICO = 30;
     public static final int DEFAULT_DIAS_PROXIMO = 60;
+    public static final int DEFAULT_AUDITORIA_RETENCION_DIAS = 90;
     
     private final ConfiguracionSistemaRepository configuracionRepository;
     private final AuditoriaService auditoriaService;
@@ -95,6 +97,14 @@ public class ConfiguracionService {
     @Transactional(readOnly = true)
     public int getDiasProximo() {
         return getInt(CLAVE_DIAS_PROXIMO, DEFAULT_DIAS_PROXIMO);
+    }
+
+    /**
+     * Dias de retencion de auditoria. Default 90 dias.
+     */
+    @Transactional(readOnly = true)
+    public int getAuditoriaRetencionDias() {
+        return getInt(CLAVE_AUDITORIA_RETENCION_DIAS, DEFAULT_AUDITORIA_RETENCION_DIAS);
     }
     
     @Transactional(readOnly = true)

@@ -80,6 +80,16 @@
     <button
       type="button"
       class="fm-tab"
+      [class.fm-tab--active]="vista() === 'VIGENTES'"
+      (click)="cambiarVista('VIGENTES')"
+      role="tab"
+      aria-selected="vista() === 'VIGENTES'"
+    >
+      Vigentes
+    </button>
+    <button
+      type="button"
+      class="fm-tab"
       [class.fm-tab--active]="vista() === 'PROXIMOS'"
       (click)="cambiarVista('PROXIMOS')"
       role="tab"
@@ -215,10 +225,11 @@
       </div>
 
       <div class="fm-field" [class.fm-field--invalid]="form.controls.numeroLote.invalid && form.controls.numeroLote.touched">
-        <label class="fm-label" for="lote-numero">Numero de lote <span class="fm-label__required">*</span></label>
-        <input id="lote-numero" class="fm-input" type="text" formControlName="numeroLote" maxlength="30" />
+        <label class="fm-label" for="lote-numero">Número de lote <span class="fm-label__required">*</span></label>
+        <input id="lote-numero" class="fm-input" type="text" formControlName="numeroLote" maxlength="50" readonly />
+        <span class="fm-hint">Se genera automáticamente según el medicamento seleccionado.</span>
         <span class="fm-error" *ngIf="form.controls.numeroLote.invalid && form.controls.numeroLote.touched">
-          Ingresa el numero de lote del fabricante.
+          Selecciona el medicamento para generar su número de lote.
         </span>
       </div>
 
