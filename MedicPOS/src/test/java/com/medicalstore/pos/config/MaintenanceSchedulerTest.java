@@ -39,13 +39,6 @@ class MaintenanceSchedulerTest {
     }
 
     @Test
-    void generarAlertasDiarias_delegaEnAlertScheduler() {
-        scheduler.generarAlertasDiarias();
-
-        verify(alertScheduler).evaluarAlertasDiarias();
-    }
-
-    @Test
     void halfHourlyAlertasCheck_delegaEnAlertScheduler() {
         scheduler.halfHourlyAlertasCheck();
 

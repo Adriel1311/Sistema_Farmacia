@@ -50,17 +50,17 @@ VALUES
      (SELECT id FROM farmamed.usuario WHERE usuario = 'admin'), CURRENT_TIMESTAMP),
 
     ('orden.sugerida.automatica', 'true',
-     'Si es true, el sistema genera ordenes de compra sugeridas cuando un medicamento queda en stock critico.', true,
+     'Si es true, el sistema calcula sugerencias de compra al alcanzar stock critico; Logistica crea la orden y el Jefe la aprueba.', true,
      (SELECT id FROM farmamed.usuario WHERE usuario = 'admin'), CURRENT_TIMESTAMP),
 
     ('fefo.permitir.excepcion', 'true',
      'Si es true, el Jefe de Farmacia puede elegir un lote distinto al FEFO dejando el motivo.', true,
+     (SELECT id FROM farmamed.usuario WHERE usuario = 'admin'), CURRENT_TIMESTAMP),
+
+    ('auditoria.retencion.dias', '90',
+     'Dias de retencion de los registros de auditoria.', true,
      (SELECT id FROM farmamed.usuario WHERE usuario = 'admin'), CURRENT_TIMESTAMP)
-ON CONFLICT (clave) DO UPDATE
-SET valor = EXCLUDED.valor,
-    descripcion = EXCLUDED.descripcion,
-    updated_by = (SELECT id FROM farmamed.usuario WHERE usuario = 'admin'),
-    updated_at = CURRENT_TIMESTAMP;
+ON CONFLICT (clave) DO NOTHING;
 
 -- =====================================================
 -- 2. PROVEEDORES

@@ -90,7 +90,7 @@ Sin número de receta el sistema no deja avanzar. Cada receta solo puede generar
 5. **Orden sugerida – MEDIA:** nace del anterior y ya propone proveedor y cantidad. Ejemplo: si el máximo es 200 y quedan 20, sugiere comprar 180.
 
 #### RN05.2 – ¿Cuándo aparecen?
-Se revisan cada día a las 07:00 y también justo después de cada venta o ingreso. No se duplican ni se guardan para siempre, solo se muestran.
+Se revisan cada día a la hora configurada en M11 (07:00 por defecto) y también justo después de cada venta o ingreso. No se duplican ni se guardan para siempre, solo se muestran.
 
 #### RN05.3 – ¿Cómo los ve el usuario?
 * Campanita arriba con el número de avisos.
@@ -99,6 +99,7 @@ Se revisan cada día a las 07:00 y también justo después de cada venta o ingre
 * Panel principal con 3 tarjetas: Críticos, Por vencer, Stock crítico + tabla de colores.
 * En caja, si algo está vencido, sale ventana que bloquea y dice qué lote sí se usó.
 **Nota:** los avisos no se persisten. ACTIVA/VISTA/ATENDIDA son estados lógicos de visualización, no tabla.
+La generación automática de sugerencias de compra puede desactivarse desde M11; las sugerencias no crean ni aprueban una orden por sí solas. Logística debe convertir la propuesta en orden y el Jefe de Farmacia aprobarla.
 → Deriva a: RF-08, RF-09, RF-13, RNF-03/04.
 
 ### RN06 – Mínimos y máximos de stock (solo Jefe)

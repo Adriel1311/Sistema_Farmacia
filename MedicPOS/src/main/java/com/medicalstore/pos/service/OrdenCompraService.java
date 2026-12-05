@@ -43,19 +43,22 @@ public class OrdenCompraService {
     private final LoteRepository loteRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final ConfiguracionService configuracionService;
     
     public OrdenCompraService(OrdenCompraRepository ordenRepository,
                               ProveedorRepository proveedorRepository,
                               MedicamentoRepository medicamentoRepository,
                               LoteRepository loteRepository,
                               UsuarioRepository usuarioRepository,
-                              AuditoriaService auditoriaService) {
+                              AuditoriaService auditoriaService,
+                              ConfiguracionService configuracionService) {
         this.ordenRepository = ordenRepository;
         this.proveedorRepository = proveedorRepository;
         this.medicamentoRepository = medicamentoRepository;
         this.loteRepository = loteRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.configuracionService = configuracionService;
     }
     
     @Transactional(rollbackFor = Exception.class)
@@ -158,6 +161,12 @@ public class OrdenCompraService {
      */
     @Transactional(readOnly = true)
     public List<SugerenciaCompraResponse> getSugerencias() {
+        if (!configuracionService.getBoolean(
+                ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO,
+                ConfiguracionService.DEFAULT_ORDEN_SUGERIDA_AUTO)) {
+            return List.of();
+        }
+
         LocalDate hoy = LocalDate.now();
         List<SugerenciaCompraResponse> sugerencias = new ArrayList<>();
         
@@ -198,6 +207,12 @@ public class OrdenCompraService {
     @Transactional(rollbackFor = Exception.class)
     public OrdenCompraResponse crearDesdeSugerencia(List<SugerenciaCompraResponse> sugerencias, Usuario user,
                                                     String observacion, HttpServletRequest httpRequest) {
+        if (!configuracionService.getBoolean(
+                ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO,
+                ConfiguracionService.DEFAULT_ORDEN_SUGERIDA_AUTO)) {
+            throw new RuntimeException("La generacion automatica de sugerencias esta desactivada");
+        }
+
         if (sugerencias == null || sugerencias.isEmpty()) {
             throw new RuntimeException("La sugerencia no tiene medicamentos para ordenar");
         }

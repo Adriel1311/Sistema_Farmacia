@@ -138,8 +138,14 @@ export class OrdenesComponent {
   }
 
   abrirSugerencia(): void {
+    const pendientes = this.conSugerenciasPendientes();
+    if (pendientes.length === 0) {
+      this.error.set('No hay sugerencias disponibles. Revisa el stock crítico y la configuración de sugerencias automáticas.');
+      return;
+    }
+
     this.observacionForm.reset({ observacion: '' });
-    this.seleccion.set(this.conSugerenciasPendientes());
+    this.seleccion.set(pendientes);
     this.modalSugerencia.set(true);
   }
 

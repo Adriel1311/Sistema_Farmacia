@@ -38,6 +38,10 @@ public class ConfiguracionService {
     // Valores por defecto (RN04: umbrales 30/60 validados con el docente)
     public static final int DEFAULT_DIAS_CRITICO = 30;
     public static final int DEFAULT_DIAS_PROXIMO = 60;
+    public static final int DEFAULT_TIMEOUT_SESION = 30;
+    public static final String DEFAULT_HORA_EVALUACION_ALERTAS = "07:00";
+    public static final boolean DEFAULT_ORDEN_SUGERIDA_AUTO = true;
+    public static final boolean DEFAULT_PERMITIR_EXCEPCION_FEFO = true;
     public static final int DEFAULT_AUDITORIA_RETENCION_DIAS = 90;
     
     private final ConfiguracionSistemaRepository configuracionRepository;
@@ -99,6 +103,16 @@ public class ConfiguracionService {
         return getInt(CLAVE_DIAS_PROXIMO, DEFAULT_DIAS_PROXIMO);
     }
 
+    @Transactional(readOnly = true)
+    public String getString(String clave, String porDefecto) {
+        return (String) configCache.get(clave + ":string:" + porDefecto, k ->
+                configuracionRepository.findByClave(clave)
+                        .map(c -> c.getValor().trim())
+                        .filter(valor -> !valor.isEmpty())
+                        .orElse(porDefecto)
+        );
+    }
+
     /**
      * Dias de retencion de auditoria. Default 90 dias.
      */
@@ -117,12 +131,16 @@ public class ConfiguracionService {
     @Transactional
     public List<ConfiguracionResponse> update(UpdateConfiguracionRequest request, Usuario user, HttpServletRequest httpRequest) {
         List<ConfiguracionResponse> actualizados = new java.util.ArrayList<>();
+
+        request.getValores().forEach(this::validar);
+        validarUmbrales(request.getValores());
         
         for (Map.Entry<String, String> entry : request.getValores().entrySet()) {
             String clave = entry.getKey();
-            String valor = entry.getValue();
-            
-            validar(clave, valor);
+            String valor = entry.getValue().trim();
+            if (esParametroBooleano(clave)) {
+                valor = valor.toLowerCase(java.util.Locale.ROOT);
+            }
             
             ConfiguracionSistema config = configuracionRepository.findByClave(clave)
                     .orElseGet(() -> ConfiguracionSistema.builder()
@@ -145,10 +163,7 @@ public class ConfiguracionService {
         
         // Invalidate cache for updated keys
         for (String clave : request.getValores().keySet()) {
-            configCache.invalidate(clave + ":int:" + DEFAULT_DIAS_CRITICO);
-            configCache.invalidate(clave + ":int:" + DEFAULT_DIAS_PROXIMO);
-            configCache.invalidate(clave + ":bool:true");
-            configCache.invalidate(clave + ":bool:false");
+            configCache.asMap().keySet().removeIf(cacheKey -> cacheKey.startsWith(clave + ":"));
         }
         
         return actualizados;
@@ -158,7 +173,8 @@ public class ConfiguracionService {
         if (valor == null || valor.trim().isEmpty()) {
             throw new RuntimeException("El valor del parametro " + clave + " no puede estar vacio");
         }
-        if (CLAVE_DIAS_CRITICO.equals(clave) || CLAVE_DIAS_PROXIMO.equals(clave) || CLAVE_TIMEOUT_SESION.equals(clave)) {
+
+        if (esParametroNumerico(clave)) {
             try {
                 int valorNumerico = Integer.parseInt(valor.trim());
                 if (valorNumerico <= 0) {
@@ -168,9 +184,51 @@ public class ConfiguracionService {
                 throw new RuntimeException("El parametro " + clave + " debe ser numerico");
             }
         }
-        if (CLAVE_DIAS_CRITICO.equals(clave) && Integer.parseInt(valor.trim()) >= getDiasProximo()) {
+
+        if (esParametroBooleano(clave)
+                && !"true".equalsIgnoreCase(valor.trim())
+                && !"false".equalsIgnoreCase(valor.trim())) {
+            throw new RuntimeException("El parametro " + clave + " debe ser true o false");
+        }
+
+        if (CLAVE_HORA_EVALUACION.equals(clave)
+                && !valor.trim().matches("([01]\\d|2[0-3]):[0-5]\\d")) {
+            throw new RuntimeException("La hora de evaluacion debe tener el formato HH:mm");
+        }
+    }
+
+    private void validarUmbrales(Map<String, String> valores) {
+        if (!valores.containsKey(CLAVE_DIAS_CRITICO) && !valores.containsKey(CLAVE_DIAS_PROXIMO)) {
+            return;
+        }
+
+        int diasCritico = valorNumericoActualizado(
+                CLAVE_DIAS_CRITICO, valores, DEFAULT_DIAS_CRITICO);
+        int diasProximo = valorNumericoActualizado(
+                CLAVE_DIAS_PROXIMO, valores, DEFAULT_DIAS_PROXIMO);
+        if (diasCritico >= diasProximo) {
             throw new RuntimeException("El umbral critico debe ser menor que el umbral de proximo a vencer");
         }
+    }
+
+    private int valorNumericoActualizado(String clave, Map<String, String> valores, int porDefecto) {
+        String valor = valores.get(clave);
+        if (valor != null) {
+            return Integer.parseInt(valor.trim());
+        }
+        return getInt(clave, porDefecto);
+    }
+
+    private boolean esParametroNumerico(String clave) {
+        return CLAVE_DIAS_CRITICO.equals(clave)
+                || CLAVE_DIAS_PROXIMO.equals(clave)
+                || CLAVE_TIMEOUT_SESION.equals(clave)
+                || CLAVE_AUDITORIA_RETENCION_DIAS.equals(clave);
+    }
+
+    private boolean esParametroBooleano(String clave) {
+        return CLAVE_ORDEN_SUGERIDA_AUTO.equals(clave)
+                || CLAVE_PERMITIR_EXCEPCION_FEFO.equals(clave);
     }
     
     private ConfiguracionResponse mapToResponse(ConfiguracionSistema c) {
@@ -192,6 +250,7 @@ public class ConfiguracionService {
         if (clave.startsWith("alertas")) return "Alertas";
         if (clave.startsWith("orden")) return "Abastecimiento";
         if (clave.startsWith("fefo")) return "Dispensacion";
+        if (clave.startsWith("auditoria")) return "Auditoria";
         return "General";
     }
     

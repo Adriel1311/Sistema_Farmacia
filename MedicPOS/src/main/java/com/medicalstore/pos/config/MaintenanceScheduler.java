@@ -54,7 +54,7 @@ public class MaintenanceScheduler {
     @Transactional
     public void cleanupOldAuditoriaLogs() {
         try {
-            int diasRetencion = configuracionService.getInt("auditoria.retencion.dias", 90);
+            int diasRetencion = configuracionService.getAuditoriaRetencionDias();
             LocalDate fechaCorte = LocalDate.now().minusDays(diasRetencion);
             int eliminados = auditoriaService.eliminarAntiguos(fechaCorte);
             log.info("Limpieza auditoria 02:00 - {} registros eliminados (> {} días)", eliminados, diasRetencion);
@@ -75,21 +75,6 @@ public class MaintenanceScheduler {
             log.info("Sincronización lotes 02:30 - {} lotes actualizados", actualizados);
         } catch (Exception e) {
             log.error("Error en sincronización lotes 02:30", e);
-        }
-    }
-
-    /**
-     * Diario 03:00 - Genera alertas de stock crítico y vencimientos.
-     * Delega en AlertScheduler.evaluarAlertasDiarias().
-     */
-    @Scheduled(cron = "0 0 3 * * *", zone = "America/Lima")
-    @Transactional
-    public void generarAlertasDiarias() {
-        try {
-            alertScheduler.evaluarAlertasDiarias();
-            log.info("Generación alertas diarias 03:00 completada");
-        } catch (Exception e) {
-            log.error("Error generando alertas diarias 03:00", e);
         }
     }
 

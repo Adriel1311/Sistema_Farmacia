@@ -19,8 +19,9 @@ const NOMBRES_AMIGABLES: Record<string, string> = {
   'vencimiento.dias.proximo': 'Días para alerta ámbar',
   'sesion.timeout.minutos': 'Minutos antes de cerrar sesión',
   'alertas.hora.evaluacion': 'Hora de revisión diaria',
-  'orden.sugerida.automatica': 'Generar órdenes automáticamente',
+  'orden.sugerida.automatica': 'Generar sugerencias de compra',
   'fefo.permitir.excepcion': 'Permitir cambiar lote sugerido',
+  'auditoria.retencion.dias': 'Días de retención de auditoría',
 };
 
 // Qué claves pertenecen al semáforo (se muestran arriba con estilo especial)
@@ -112,7 +113,8 @@ export class ConfiguracionListComponent {
 
   editar(item: Configuracion, event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.borrador.update(actual => ({ ...actual, [item.clave]: input.value }));
+    const valor = input.type === 'checkbox' ? String(input.checked) : input.value;
+    this.borrador.update(actual => ({ ...actual, [item.clave]: valor }));
   }
 
   hayCambios(grupo: GrupoConfiguracion): boolean {

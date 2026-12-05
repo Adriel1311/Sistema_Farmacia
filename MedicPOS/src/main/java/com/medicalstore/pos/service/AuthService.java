@@ -59,7 +59,9 @@ public class AuthService {
         usuarioService.registrarAcceso(usuario);
         
         // RNF-07: expiración de sesión configurable (default 30 min)
-        int timeoutMinutos = configuracionService.getInt(ConfiguracionService.CLAVE_TIMEOUT_SESION, 30);
+        int timeoutMinutos = configuracionService.getInt(
+                ConfiguracionService.CLAVE_TIMEOUT_SESION,
+                ConfiguracionService.DEFAULT_TIMEOUT_SESION);
         long expirationMs = TimeUnit.MINUTES.toMillis(timeoutMinutos);
         
         return mapToResponse(usuario, jwtTokenProvider.generateToken(usuario, expirationMs));

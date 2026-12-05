@@ -1,5 +1,6 @@
 package com.medicalstore.pos.service;
 
+import com.medicalstore.pos.dto.request.UpdateConfiguracionRequest;
 import com.medicalstore.pos.entity.ConfiguracionSistema;
 import com.medicalstore.pos.repository.ConfiguracionSistemaRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,10 +9,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -148,5 +150,81 @@ class ConfiguracionServiceTest {
 
         // Then
         assertThat(result).isEqualTo(ConfiguracionService.DEFAULT_DIAS_PROXIMO);
+    }
+
+    @Test
+    void getString_debeRetornarValorConfiguradoYDefaultCuandoFalta() {
+        ConfiguracionSistema config = ConfiguracionSistema.builder()
+                .clave(ConfiguracionService.CLAVE_HORA_EVALUACION)
+                .valor("08:30")
+                .build();
+        when(configuracionRepository.findByClave(ConfiguracionService.CLAVE_HORA_EVALUACION))
+                .thenReturn(Optional.of(config));
+        when(configuracionRepository.findByClave("inexistente")).thenReturn(Optional.empty());
+
+        assertThat(configuracionService.getString(ConfiguracionService.CLAVE_HORA_EVALUACION, "07:00"))
+                .isEqualTo("08:30");
+        assertThat(configuracionService.getString("inexistente", "07:00"))
+                .isEqualTo("07:00");
+    }
+
+    @Test
+    void update_debeRechazarBooleanosInvalidos() {
+        UpdateConfiguracionRequest request = new UpdateConfiguracionRequest();
+        request.setValores(Map.of(ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO, "on"));
+
+        assertThatThrownBy(() -> configuracionService.update(request, null, null))
+                .hasMessageContaining("true o false");
+
+        verify(configuracionRepository, never()).save(any());
+    }
+
+    @Test
+    void update_debeGuardarBooleanoYActualizarCacheSinReiniciar() {
+        ConfiguracionSistema config = ConfiguracionSistema.builder()
+                .clave(ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO)
+                .valor("true")
+                .build();
+        when(configuracionRepository.findByClave(ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO))
+                .thenReturn(Optional.of(config));
+        when(configuracionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        UpdateConfiguracionRequest request = new UpdateConfiguracionRequest();
+        request.setValores(Map.of(ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO, "false"));
+
+        assertThat(configuracionService.getBoolean(
+                ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO, true)).isTrue();
+        configuracionService.update(request, null, null);
+
+        assertThat(configuracionService.getBoolean(
+                ConfiguracionService.CLAVE_ORDEN_SUGERIDA_AUTO, true)).isFalse();
+        assertThat(config.getValor()).isEqualTo("false");
+    }
+
+    @Test
+    void update_debeRechazarHoraFueraDeFormato24Horas() {
+        UpdateConfiguracionRequest request = new UpdateConfiguracionRequest();
+        request.setValores(Map.of(ConfiguracionService.CLAVE_HORA_EVALUACION, "25:90"));
+
+        assertThatThrownBy(() -> configuracionService.update(request, null, null))
+                .hasMessageContaining("formato HH:mm");
+
+        verify(configuracionRepository, never()).save(any());
+    }
+
+    @Test
+    void update_debeMantenerDiasCriticosMenoresQueDiasProximos() {
+        ConfiguracionSistema critico = ConfiguracionSistema.builder()
+                .clave(ConfiguracionService.CLAVE_DIAS_CRITICO)
+                .valor("30")
+                .build();
+        when(configuracionRepository.findByClave(ConfiguracionService.CLAVE_DIAS_CRITICO))
+                .thenReturn(Optional.of(critico));
+        UpdateConfiguracionRequest request = new UpdateConfiguracionRequest();
+        request.setValores(Map.of(ConfiguracionService.CLAVE_DIAS_PROXIMO, "20"));
+
+        assertThatThrownBy(() -> configuracionService.update(request, null, null))
+                .hasMessageContaining("umbral critico debe ser menor");
+
+        verify(configuracionRepository, never()).save(any());
     }
 }
