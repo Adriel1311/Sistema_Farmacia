@@ -12,8 +12,8 @@ import java.util.List;
 public class ConfiguracionInicializador implements ApplicationRunner {
 
     private static final String INSERTAR_SI_NO_EXISTE = """
-            INSERT INTO farmamed.configuracion_sistema (clave, valor, descripcion, activo)
-            VALUES (?, ?, ?, TRUE)
+            INSERT INTO farmamed.configuracion_sistema (clave, valor, descripcion, activo, created_at)
+            VALUES (?, ?, ?, TRUE, CURRENT_TIMESTAMP)
             ON CONFLICT (clave) DO NOTHING
             """;
 

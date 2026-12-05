@@ -28,6 +28,8 @@ class ConfiguracionInicializadorTest {
         ArgumentCaptor<Object[]> parametrosCaptor = ArgumentCaptor.forClass(Object[].class);
         verify(jdbcTemplate, times(7)).update(sqlCaptor.capture(), parametrosCaptor.capture());
         assertThat(sqlCaptor.getAllValues()).allMatch(sql -> sql.contains("ON CONFLICT (clave) DO NOTHING"));
+        assertThat(sqlCaptor.getAllValues())
+                .allMatch(sql -> sql.contains("created_at") && sql.contains("CURRENT_TIMESTAMP"));
         assertThat(parametrosCaptor.getAllValues())
                 .anySatisfy(parametros -> assertThat(parametros).contains("auditoria.retencion.dias", "90"));
     }
