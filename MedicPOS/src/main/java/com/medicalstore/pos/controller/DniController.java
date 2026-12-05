@@ -1,5 +1,6 @@
 package com.medicalstore.pos.controller;
 
+import com.medicalstore.pos.client.FactilizaClient;
 import com.medicalstore.pos.dto.response.DniResponse;
 import com.medicalstore.pos.service.DniService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,6 +40,11 @@ public class DniController {
         } catch (DniService.DniYaRegistradoException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(null);
         } catch (DniService.FactilizaException e) {
+            if (e.getStatusCode() == 404) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
+            }
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(null);
+        } catch (FactilizaClient.FactilizaException e) {
             if (e.getStatusCode() == 404) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
             }
