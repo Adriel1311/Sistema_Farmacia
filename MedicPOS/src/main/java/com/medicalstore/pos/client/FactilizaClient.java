@@ -32,23 +32,43 @@ public class FactilizaClient {
                 .retrieve()
                 .onStatus(status -> status.is4xxClientError(),
                         response -> response.bodyToMono(String.class)
-                                .flatMap(body -> {
-                                    try {
-                                        JsonNode errorNode = objectMapper.readTree(body);
-                                        String message = errorNode.path("message").asText("Error en Factiliza");
-                                        return Mono.error(new FactilizaException(message, response.statusCode().value()));
-                                    } catch (JsonProcessingException e) {
-                                        return Mono.error(new FactilizaException("Error parseando error de Factiliza", response.statusCode().value()));
-                                    } catch (Exception e) {
-                                        return Mono.error(new FactilizaException("Error en Factiliza: " + response.statusCode().value(), response.statusCode().value()));
-                                    }
+                                .defaultIfEmpty("")
+                                .map(body -> {
+                                    int statusCode = response.statusCode().value();
+                                    String message = mensajeError(body);
+                                    return new FactilizaException(
+                                            "Factiliza respondió con HTTP " + statusCode + ": " + message,
+                                            statusCode);
                                 }))
                 .onStatus(status -> status.is5xxServerError(),
-                        response -> Mono.error(new FactilizaException("Error en servicio Factiliza", response.statusCode().value())))
-                .bodyToMono(String.class)
+                        response -> Mono.just(new FactilizaException(
+                                "Factiliza respondió con HTTP " + response.statusCode().value(),
+                                response.statusCode().value())))
+                .toEntity(String.class)
                 .timeout(java.time.Duration.ofMillis(5000))
-                .map(this::parseResponse)
+                .flatMap(entity -> {
+                    String responseBody = entity.getBody();
+                    if (responseBody == null || responseBody.isBlank()) {
+                        int statusCode = entity.getStatusCode().value();
+                        return Mono.error(new FactilizaException(
+                                "Factiliza respondió con HTTP " + statusCode + " sin cuerpo",
+                                statusCode));
+                    }
+                    return Mono.just(parseResponse(responseBody));
+                })
                 .onErrorMap(e -> e instanceof FactilizaException ? e : new FactilizaException("Timeout o error de conexión con Factiliza", 504));
+    }
+
+    private String mensajeError(String body) {
+        if (body.isBlank()) {
+            return "respuesta sin cuerpo";
+        }
+        try {
+            JsonNode errorNode = objectMapper.readTree(body);
+            return errorNode.path("message").asText("error sin detalle");
+        } catch (JsonProcessingException e) {
+            return "respuesta de error no válida";
+        }
     }
 
     private DniResponse parseResponse(String responseBody) {
