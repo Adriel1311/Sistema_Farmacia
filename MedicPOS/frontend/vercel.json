@@ -1,8 +1,12 @@
 {
   "version": 2,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist/medical-store-pos/browser",
+  "outputDirectory": "dist/farmamed/browser",
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://sistema-farmacia-xfia.onrender.com/api/$1"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
